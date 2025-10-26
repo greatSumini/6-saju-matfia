@@ -5,11 +5,9 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/remote/api-client';
 import type { SajuAnalysisFormData } from '../lib/dto';
-import { useState } from 'react';
 
 export function useSajuAnalysis() {
   const router = useRouter();
-  const [formData, setFormData] = useState<SajuAnalysisFormData | null>(null);
 
   const {
     completion,
@@ -28,8 +26,6 @@ export function useSajuAnalysis() {
   });
 
   const startAnalysis = async (data: SajuAnalysisFormData) => {
-    setFormData(data);
-
     const prompt = `이름: ${data.name}
 생년월일: ${data.birthDate}
 출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
@@ -39,7 +35,7 @@ export function useSajuAnalysis() {
 
     const completionText =  await complete(prompt);
 
-    if (!formData || !completionText) {
+    if (!data || !completionText) {
         toast.error('분석 결과를 저장할 수 없습니다.');
         return;
       }
@@ -47,11 +43,11 @@ export function useSajuAnalysis() {
       try {
         // 분석 결과 저장 API 호출
         const response = await apiClient.post('/api/saju/save', {
-          name: formData.name,
-          birthDate: formData.birthDate,
-          birthTime: formData.isTimeUnknown ? null : formData.birthTime,
-          isTimeUnknown: formData.isTimeUnknown,
-          gender: formData.gender,
+          name: data.name,
+          birthDate: data.birthDate,
+          birthTime: data.isTimeUnknown ? null : data.birthTime,
+          isTimeUnknown: data.isTimeUnknown,
+          gender: data.gender,
           result: completionText,
         });
 
