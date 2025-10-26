@@ -1,7 +1,6 @@
 
-다음 절차에 따라 서비스별 연동 코드를 검증하라.
-clerk, gemini, tosspayments 서비스에 대해 각각 다음을 순차적으로 수행한다.
-각 서비스에 대한 과정을 Tasks agent를 사용하여 병렬로 수행한다.
+clerk, gemini, tosspayments 서비스에 대해 정상 연동 및 구현 여부를 implement-checker 에이전트를 사용해 검증하라.
+각 서비스에 대해 병렬로 수행한다.
 
 1. /docs/{requirement,prd,userflow,database,common-modules}.md 문서를 읽고 프로젝트의 기획을 구체적으로 파악한다.
 2. 해당 서비스의 연동 가이드 문서 경로를 파악하고, 내용을 읽어들여 구체적으로 파악한다.
