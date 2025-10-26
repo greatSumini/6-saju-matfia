@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Card,
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 
-export default function FailPage() {
+function FailPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [errorMessage, setErrorMessage] = useState('');
@@ -79,5 +79,21 @@ export default function FailPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function FailPage() {
+  return (
+    <Suspense fallback={
+      <div className="container max-w-2xl mx-auto py-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>로딩 중...</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+    }>
+      <FailPageContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +11,7 @@ type LoginPageProps = {
   params: Promise<Record<string, never>>;
 };
 
-export default function LoginPage({ params }: LoginPageProps) {
+function LoginPageContent({ params }: LoginPageProps) {
   void params;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -141,5 +141,17 @@ export default function LoginPage({ params }: LoginPageProps) {
         </figure>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage({ params }: LoginPageProps) {
+  return (
+    <Suspense fallback={
+      <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col items-center justify-center">
+        <p>로딩 중...</p>
+      </div>
+    }>
+      <LoginPageContent params={params} />
+    </Suspense>
   );
 }
