@@ -3,6 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { sajuAnalysisFormSchema, type SajuAnalysisFormData } from '../lib/dto';
+import { SavedFormsDropdown } from './saved-forms-dropdown';
 import {
   Form,
   FormControl,
@@ -35,9 +36,17 @@ export function SajuAnalysisForm({ onSubmit, isLoading }: SajuAnalysisFormProps)
 
   const isTimeUnknown = form.watch('isTimeUnknown');
 
+  const handleLoadSavedForm = (data: SajuAnalysisFormData) => {
+    form.reset(data);
+  };
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <div className="flex justify-end">
+          <SavedFormsDropdown onSelect={handleLoadSavedForm} disabled={isLoading} />
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}

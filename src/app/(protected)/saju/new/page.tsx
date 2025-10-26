@@ -7,6 +7,7 @@ import { RemainingCreditsBadge } from '@/features/saju/components/remaining-cred
 import { useSajuAnalysis } from '@/features/saju/hooks/use-saju-analysis';
 import { useRemainingCredits } from '@/features/saju/hooks/use-remaining-credits';
 import type { SajuAnalysisFormData } from '@/features/saju/lib/dto';
+import { saveFormData } from '@/features/saju/lib/form-storage';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 
@@ -22,6 +23,9 @@ export default function NewSajuAnalysisPage() {
   }, [isLoading, completion]);
 
   const handleSubmit = async (formData: SajuAnalysisFormData) => {
+    // localStorage에 폼 데이터 저장
+    saveFormData(formData);
+
     setIsDialogOpen(true);
     await startAnalysis(formData);
   };
