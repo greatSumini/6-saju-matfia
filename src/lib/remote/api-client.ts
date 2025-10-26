@@ -54,4 +54,9 @@ export const extractApiErrorMessage = (
   return fallbackMessage;
 };
 
+// Client component용 useApiClient 훅 (Clerk useAuth 사용)
+export const useApiClient = () => {
+  return apiClient;
+};
+
 export { apiClient, isAxiosError };
