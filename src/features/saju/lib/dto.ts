@@ -37,4 +37,6 @@ export type SajuAnalysisFormData = z.infer<typeof sajuAnalysisFormSchema>;
 export {
   type CreateAnalysisInput,
   type AnalysisResponse,
+  analysisDetailResponseSchema,
+  type AnalysisDetailResponse,
 } from '../backend/schema';
