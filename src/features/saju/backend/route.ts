@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText } from 'ai';
 import { withClerkAuth, requireAuth } from '@/backend/middleware/clerk';
-import { createAnalysisSchema } from './schema';
+import { createAnalysisSchema, saveAnalysisSchema } from './schema';
 import { SajuService } from './service';
 import { ErrorCodes } from './error';
 import type { AppEnv } from '@/backend/hono/context';
@@ -10,28 +10,24 @@ import type { AppEnv } from '@/backend/hono/context';
 export const registerSajuRoutes = (app: Hono<AppEnv>) => {
   app.use('/api/saju/*', withClerkAuth(), requireAuth());
 
-  app.post('/api/saju/new', async (c) => {
+  // AI 스트리밍 전용 API (저장 없음)
+  app.post('/api/saju/stream', async (c) => {
     try {
       const body = await c.req.json();
+      const { prompt }: { prompt: string } = body;
 
-      // useCompletion은 { prompt: string, ...기타 데이터 } 형식으로 전송
-      const { prompt, ...formData } = body;
-      const parseResult = createAnalysisSchema.safeParse(formData);
-
-      if (!parseResult.success) {
+      if (!prompt) {
         return c.json(
           {
             error: {
               code: ErrorCodes.VALIDATION_ERROR,
-              message: '입력값이 유효하지 않습니다.',
-              details: parseResult.error.errors
+              message: 'prompt가 필요합니다.',
             }
           },
           400
         );
       }
 
-      const data = parseResult.data;
       const userId = c.get('userId')!;
       const supabase = c.get('supabase');
       const logger = c.get('logger');
@@ -77,77 +73,101 @@ export const registerSajuRoutes = (app: Hono<AppEnv>) => {
         apiKey: config.gemini.apiKey,
       });
 
-      logger.info('Starting streaming', { userId: user.id, modelName });
+      logger.info('Starting AI streaming', { userId: user.id, modelName });
 
       const result = streamText({
         model: google(modelName),
         system: systemPrompt,
-        prompt: prompt || `이름: ${data.name}
-생년월일: ${data.birthDate}
-출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
-성별: ${data.gender === 'male' ? '남성' : '여성'}
-
-${data.isTimeUnknown ? '출생시간을 정확히 알 수 없으므로 일주 기준으로 분석해주세요.' : ''}
-
-위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`,
+        prompt,
         temperature: 0.7,
         maxOutputTokens: 2000,
       });
-
-      // 백그라운드에서 스트리밍 완료 후 DB 저장
-      (async () => {
-        try {
-          // fullStream을 사용하여 전체 텍스트 수집
-          const chunks: string[] = [];
-          for await (const chunk of result.textStream) {
-            chunks.push(chunk);
-          }
-          const fullText = chunks.join('');
-
-          logger.info('Stream finished', {
-            userId: user.id,
-            textLength: fullText.length,
-            textPreview: fullText.substring(0, 100) + '...',
-            textEnd: '...' + fullText.substring(Math.max(0, fullText.length - 100)),
-          });
-
-          if (!fullText || fullText.length === 0) {
-            logger.error('Empty text received from stream', { userId: user.id });
-            return;
-          }
-
-          const analysis = await sajuService.saveAnalysisAndDecrementCredit({
-            userId: user.id,
-            name: data.name,
-            birthDate: data.birthDate,
-            birthTime: data.isTimeUnknown ? null : data.birthTime,
-            isTimeUnknown: data.isTimeUnknown,
-            gender: data.gender,
-            result: fullText,
-            model: modelName,
-          });
-
-          logger.info('Analysis saved successfully', {
-            userId: user.id,
-            analysisId: analysis.id,
-            savedTextLength: fullText.length
-          });
-        } catch (error) {
-          logger.error('Failed to save analysis', { error, userId: user.id });
-        }
-      })();
 
       return result.toTextStreamResponse();
 
     } catch (error) {
       const logger = c.get('logger');
-      logger.error('Saju analysis error', { error });
+      logger.error('Saju streaming error', { error });
 
       return c.json(
         {
           error: {
             code: ErrorCodes.ANALYSIS_FAILED,
-            message: '사주 분석 중 오류가 발생했습니다.'
+            message: '사주 분석 스트리밍 중 오류가 발생했습니다.'
+          }
+        },
+        500
+      );
+    }
+  });
+
+  // 분석 결과 저장 전용 API
+  app.post('/api/saju/save', async (c) => {
+    try {
+      const body = await c.req.json();
+      const parseResult = saveAnalysisSchema.safeParse(body);
+
+      if (!parseResult.success) {
+        return c.json(
+          {
+            error: {
+              code: ErrorCodes.VALIDATION_ERROR,
+              message: '입력값이 유효하지 않습니다.',
+              details: parseResult.error.errors
+            }
+          },
+          400
+        );
+      }
+
+      const data = parseResult.data;
+      const userId = c.get('userId')!;
+      const supabase = c.get('supabase');
+      const logger = c.get('logger');
+
+      const sajuService = new SajuService(supabase, logger);
+      const user = await sajuService.getUserWithLock(userId);
+
+      // 모델명 결정
+      const modelName = user.tier === 'pro'
+        ? 'gemini-2.5-pro'
+        : 'gemini-2.5-flash';
+
+      logger.info('Saving analysis', {
+        userId: user.id,
+        textLength: data.result.length,
+      });
+
+      const analysis = await sajuService.saveAnalysisAndDecrementCredit({
+        userId: user.id,
+        name: data.name,
+        birthDate: data.birthDate,
+        birthTime: data.birthTime,
+        isTimeUnknown: data.isTimeUnknown,
+        gender: data.gender,
+        result: data.result,
+        model: modelName,
+      });
+
+      logger.info('Analysis saved successfully', {
+        userId: user.id,
+        analysisId: analysis.id,
+      });
+
+      return c.json({
+        success: true,
+        analysisId: analysis.id,
+      });
+
+    } catch (error) {
+      const logger = c.get('logger');
+      logger.error('Failed to save analysis', { error });
+
+      return c.json(
+        {
+          error: {
+            code: ErrorCodes.ANALYSIS_FAILED,
+            message: '분석 결과 저장 중 오류가 발생했습니다.'
           }
         },
         500

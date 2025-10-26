@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/remote/api-client';
 import type { SajuAnalysisFormData } from '../lib/dto';
+import { useState } from 'react';
 
 export function useSajuAnalysis() {
   const router = useRouter();
+  const [formData, setFormData] = useState<SajuAnalysisFormData | null>(null);
 
   const {
     completion,
@@ -15,24 +17,40 @@ export function useSajuAnalysis() {
     isLoading,
     error,
   } = useCompletion({
-    api: '/api/saju/new',
-    onFinish: async (prompt, completion) => {
-      toast.success('사주 분석이 완료되었습니다!');
+    api: '/api/saju/stream',
+    onFinish: async (prompt, completionText) => {
+      if (!formData || !completionText) {
+        toast.error('분석 결과를 저장할 수 없습니다.');
+        return;
+      }
 
-      // 분석이 완료되면 최신 분석 목록을 조회하여 가장 최근 것을 찾아 이동
       try {
-        const response = await apiClient.get('/api/dashboard/analyses?limit=1&offset=0');
-        if (response.data?.analyses?.[0]?.id) {
+        // 분석 결과 저장 API 호출
+        const response = await apiClient.post('/api/saju/save', {
+          name: formData.name,
+          birthDate: formData.birthDate,
+          birthTime: formData.isTimeUnknown ? null : formData.birthTime,
+          isTimeUnknown: formData.isTimeUnknown,
+          gender: formData.gender,
+          result: completionText,
+        });
+
+        const analysisId = response.data?.analysisId;
+
+        if (analysisId) {
+          toast.success('사주 분석이 완료되었습니다!');
           setTimeout(() => {
-            router.push(`/saju/result/${response.data.analyses[0].id}`);
+            router.push(`/saju/result/${analysisId}`);
           }, 2000);
         } else {
+          toast.success('사주 분석이 완료되었습니다!');
           setTimeout(() => {
             router.push('/dashboard');
           }, 2000);
         }
       } catch (err) {
-        console.error('Failed to fetch latest analysis:', err);
+        console.error('Failed to save analysis:', err);
+        toast.error('분석 결과 저장에 실패했습니다.');
         setTimeout(() => {
           router.push('/dashboard');
         }, 2000);
@@ -44,23 +62,17 @@ export function useSajuAnalysis() {
     },
   });
 
-  const startAnalysis = async (formData: SajuAnalysisFormData) => {
-    const prompt = `이름: ${formData.name}
-생년월일: ${formData.birthDate}
-출생시간: ${formData.isTimeUnknown ? '알 수 없음' : formData.birthTime}
-성별: ${formData.gender === 'male' ? '남성' : '여성'}
+  const startAnalysis = async (data: SajuAnalysisFormData) => {
+    setFormData(data);
+
+    const prompt = `이름: ${data.name}
+생년월일: ${data.birthDate}
+출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
+성별: ${data.gender === 'male' ? '남성' : '여성'}
 
 위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`;
 
-    await complete(prompt, {
-      body: {
-        name: formData.name,
-        birthDate: formData.birthDate,
-        birthTime: formData.isTimeUnknown ? null : formData.birthTime,
-        isTimeUnknown: formData.isTimeUnknown,
-        gender: formData.gender,
-      },
-    });
+    await complete(prompt);
   };
 
   return {
