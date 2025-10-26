@@ -13,7 +13,10 @@ export const registerSajuRoutes = (app: Hono<AppEnv>) => {
   app.post('/api/saju/new', async (c) => {
     try {
       const body = await c.req.json();
-      const parseResult = createAnalysisSchema.safeParse(body);
+
+      // useCompletion은 { prompt: string, ...기타 데이터 } 형식으로 전송
+      const { prompt, ...formData } = body;
+      const parseResult = createAnalysisSchema.safeParse(formData);
 
       if (!parseResult.success) {
         return c.json(
@@ -70,42 +73,69 @@ export const registerSajuRoutes = (app: Hono<AppEnv>) => {
 - 연도별 운세
 - 조언 및 권고사항`;
 
-      const userPrompt = `이름: ${data.name}
+      const google = createGoogleGenerativeAI({
+        apiKey: config.gemini.apiKey,
+      });
+
+      logger.info('Starting streaming', { userId: user.id, modelName });
+
+      const result = streamText({
+        model: google(modelName),
+        system: systemPrompt,
+        prompt: prompt || `이름: ${data.name}
 생년월일: ${data.birthDate}
 출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
 성별: ${data.gender === 'male' ? '남성' : '여성'}
 
 ${data.isTimeUnknown ? '출생시간을 정확히 알 수 없으므로 일주 기준으로 분석해주세요.' : ''}
 
-위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`;
-
-      const google = createGoogleGenerativeAI({
-        apiKey: config.gemini.apiKey,
-      });
-
-      const result = streamText({
-        model: google(modelName),
-        system: systemPrompt,
-        prompt: userPrompt,
+위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`,
         temperature: 0.7,
         maxOutputTokens: 2000,
-        onFinish: async ({ text }) => {
-          try {
-            await sajuService.saveAnalysisAndDecrementCredit({
-              userId: user.id,
-              name: data.name,
-              birthDate: data.birthDate,
-              birthTime: data.isTimeUnknown ? null : data.birthTime,
-              isTimeUnknown: data.isTimeUnknown,
-              gender: data.gender,
-              result: text,
-            });
-            logger.info('Analysis saved successfully', { userId: user.id });
-          } catch (error) {
-            logger.error('Failed to save analysis', { error, userId: user.id });
-          }
-        },
       });
+
+      // 백그라운드에서 스트리밍 완료 후 DB 저장
+      (async () => {
+        try {
+          // fullStream을 사용하여 전체 텍스트 수집
+          const chunks: string[] = [];
+          for await (const chunk of result.textStream) {
+            chunks.push(chunk);
+          }
+          const fullText = chunks.join('');
+
+          logger.info('Stream finished', {
+            userId: user.id,
+            textLength: fullText.length,
+            textPreview: fullText.substring(0, 100) + '...',
+            textEnd: '...' + fullText.substring(Math.max(0, fullText.length - 100)),
+          });
+
+          if (!fullText || fullText.length === 0) {
+            logger.error('Empty text received from stream', { userId: user.id });
+            return;
+          }
+
+          const analysis = await sajuService.saveAnalysisAndDecrementCredit({
+            userId: user.id,
+            name: data.name,
+            birthDate: data.birthDate,
+            birthTime: data.isTimeUnknown ? null : data.birthTime,
+            isTimeUnknown: data.isTimeUnknown,
+            gender: data.gender,
+            result: fullText,
+            model: modelName,
+          });
+
+          logger.info('Analysis saved successfully', {
+            userId: user.id,
+            analysisId: analysis.id,
+            savedTextLength: fullText.length
+          });
+        } catch (error) {
+          logger.error('Failed to save analysis', { error, userId: user.id });
+        }
+      })();
 
       return result.toTextStreamResponse();
 

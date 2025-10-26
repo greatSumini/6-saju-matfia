@@ -31,6 +31,7 @@ export class SajuService {
     isTimeUnknown: boolean;
     gender: string;
     result: string;
+    model: string;
   }) {
     const { data: analysis, error: insertError } = await this.supabase
       .from('analyses')
@@ -42,6 +43,7 @@ export class SajuService {
         is_time_unknown: input.isTimeUnknown,
         gender: input.gender,
         result: input.result,
+        model: input.model,
       })
       .select('id')
       .single();
@@ -79,7 +81,7 @@ export class SajuService {
       throw new Error('Failed to decrement credits');
     }
 
-    return analysis.id;
+    return analysis;
   }
 
   async getAnalysisById(
