@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { MarkdownViewer } from './markdown-viewer';
 
 interface StreamingDialogProps {
   isOpen: boolean;
@@ -26,15 +27,9 @@ export function StreamingDialog({ isOpen, completion, isLoading }: StreamingDial
         </DialogHeader>
 
         <div className="mt-6 space-y-4">
-          <div className="prose max-w-none">
-            {completion.split('\n').map((paragraph, idx) => (
-              paragraph.trim() && (
-                <p key={idx} className="mb-3 text-gray-800 leading-relaxed">
-                  {paragraph}
-                </p>
-              )
-            ))}
-          </div>
+          {completion && (
+            <MarkdownViewer content={completion} />
+          )}
 
           {isLoading && (
             <div className="flex items-center justify-center gap-2 text-gray-500">

@@ -19,7 +19,27 @@ export function useSajuAnalysis() {
   } = useCompletion({
     api: '/api/saju/stream',
     onFinish: async (prompt, completionText) => {
-      if (!formData || !completionText) {
+      
+    },
+    onError: (error) => {
+      toast.error('사주 분석 중 오류가 발생했습니다.');
+      console.error('Analysis error:', error);
+    },
+  });
+
+  const startAnalysis = async (data: SajuAnalysisFormData) => {
+    setFormData(data);
+
+    const prompt = `이름: ${data.name}
+생년월일: ${data.birthDate}
+출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
+성별: ${data.gender === 'male' ? '남성' : '여성'}
+
+위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`;
+
+    const completionText =  await complete(prompt);
+
+    if (!formData || !completionText) {
         toast.error('분석 결과를 저장할 수 없습니다.');
         return;
       }
@@ -55,24 +75,6 @@ export function useSajuAnalysis() {
           router.push('/dashboard');
         }, 2000);
       }
-    },
-    onError: (error) => {
-      toast.error('사주 분석 중 오류가 발생했습니다.');
-      console.error('Analysis error:', error);
-    },
-  });
-
-  const startAnalysis = async (data: SajuAnalysisFormData) => {
-    setFormData(data);
-
-    const prompt = `이름: ${data.name}
-생년월일: ${data.birthDate}
-출생시간: ${data.isTimeUnknown ? '알 수 없음' : data.birthTime}
-성별: ${data.gender === 'male' ? '남성' : '여성'}
-
-위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`;
-
-    await complete(prompt);
   };
 
   return {

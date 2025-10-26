@@ -86,10 +86,12 @@ export async function POST(req: Request) {
       system: systemPrompt,
       prompt,
       temperature: 0.7,
-      maxOutputTokens: 2000,
+      onError: (error) => {
+        console.error('[Stream] AI Error:', error);
+      }
     });
 
-    return result.toTextStreamResponse();
+    return result.toUIMessageStreamResponse();
 
   } catch (error) {
     console.error('[Stream] Error:', error);
