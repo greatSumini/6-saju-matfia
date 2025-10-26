@@ -30,11 +30,11 @@ default_agents = ["cursor", "codex", "claude"]
 # 1. A stdio server (local executable)
 # 2. A remote server (HTTP-based)
 
-# [mcp_servers.example_stdio]
-# command = "node"
-# args = ["scripts/your-mcp-server.js"]
-# env = { API_KEY = "replace_me" }
+[mcp_servers.context7]
+args = ["-y", "@upstash/context7-mcp"]
+command = "npx"
 
-# [mcp_servers.example_remote]
-# url = "https://api.example.com/mcp"
-# headers = { Authorization = "Bearer REPLACE_ME" }
+[mcp_servers.tosspayments]
+args = ["-y", "@tosspayments/integration-guide-mcp@latest"]
+command = "npx"
+
