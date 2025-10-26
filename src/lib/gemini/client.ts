@@ -29,6 +29,6 @@ export async function generateSajuAnalysis(
     system: systemPrompt,
     prompt: prompt,
     temperature: 0.7,
-    maxTokens: 2000,
+    maxOutputTokens: 2000,
   });
 }

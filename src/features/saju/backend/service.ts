@@ -51,9 +51,21 @@ export class SajuService {
       throw new Error('Failed to save analysis');
     }
 
+    const { data: currentUser, error: getUserError } = await this.supabase
+      .from('users')
+      .select('test_count')
+      .eq('id', input.userId)
+      .single();
+
+    if (getUserError || !currentUser) {
+      this.logger.error('Failed to get user for credit decrement', { getUserError });
+      await this.supabase.from('analyses').delete().eq('id', analysis.id);
+      throw new Error('Failed to get user');
+    }
+
     const { error: updateError } = await this.supabase
       .from('users')
-      .update({ test_count: this.supabase.raw('test_count - 1') as any })
+      .update({ test_count: currentUser.test_count - 1 })
       .eq('id', input.userId);
 
     if (updateError) {
@@ -98,7 +110,8 @@ export class SajuService {
       return null;
     }
 
-    if (data.users.clerk_id !== clerkId) {
+    const users = data.users as any;
+    if (!users || users.clerk_id !== clerkId) {
       this.logger.warn('Unauthorized access attempt', { analysisId, clerkId });
       return null;
     }

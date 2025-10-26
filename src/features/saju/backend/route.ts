@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText } from 'ai';
 import { withClerkAuth, requireAuth } from '@/backend/middleware/clerk';
 import { createAnalysisSchema } from './schema';
@@ -79,12 +79,16 @@ ${data.isTimeUnknown ? '출생시간을 정확히 알 수 없으므로 일주 �
 
 위 정보를 바탕으로 상세한 사주 분석을 부탁드립니다.`;
 
+      const google = createGoogleGenerativeAI({
+        apiKey: config.gemini.apiKey,
+      });
+
       const result = streamText({
-        model: google(modelName, { apiKey: config.gemini.apiKey }),
+        model: google(modelName),
         system: systemPrompt,
         prompt: userPrompt,
         temperature: 0.7,
-        maxTokens: 2000,
+        maxOutputTokens: 2000,
         onFinish: async ({ text }) => {
           try {
             await sajuService.saveAnalysisAndDecrementCredit({
@@ -103,7 +107,7 @@ ${data.isTimeUnknown ? '출생시간을 정확히 알 수 없으므로 일주 �
         },
       });
 
-      return result.toDataStreamResponse();
+      return result.toTextStreamResponse();
 
     } catch (error) {
       const logger = c.get('logger');
