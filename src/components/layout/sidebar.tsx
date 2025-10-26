@@ -2,20 +2,11 @@
 
 import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-
-async function getSubscriptionStatus() {
-  const response = await fetch('/api/subscription/status');
-  if (!response.ok) return null;
-  return response.json();
-}
+import { useSubscriptionStatus } from '@/features/subscription/hooks/use-subscription-status';
 
 export function Sidebar() {
   const { user } = useUser();
-  const { data: subscription } = useQuery({
-    queryKey: ['subscription'],
-    queryFn: getSubscriptionStatus,
-  });
+  const { data: subscription } = useSubscriptionStatus();
 
   return (
     <aside className="w-64 border-r bg-gray-50 p-6">
@@ -36,9 +27,9 @@ export function Sidebar() {
         <p className="text-sm text-gray-600">
           {subscription?.tier === 'pro' ? 'Pro 플랜' : 'Free 플랜'}
         </p>
-        {subscription?.nextBillingDate && (
+        {subscription?.subscription?.nextBillingDate && (
           <p className="text-xs text-gray-500 mt-1">
-            다음 결제: {new Date(subscription.nextBillingDate).toLocaleDateString()}
+            다음 결제: {new Date(subscription.subscription.nextBillingDate).toLocaleDateString()}
           </p>
         )}
       </div>
