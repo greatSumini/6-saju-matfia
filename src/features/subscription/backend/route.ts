@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { zValidator } from '@hono/zod-validator';
 import type { AppEnv } from '@/backend/hono/context';
 import { withClerkAuth, requireAuth } from '@/backend/middleware/clerk';
 import { respond } from '@/backend/http/response';
@@ -10,8 +9,7 @@ import {
   confirmSubscription,
   confirmBillingService,
 } from './service';
-import { confirmSubscriptionRequestSchema, ConfirmBillingSchema } from './schema';
-import { success, failure } from '@/backend/http/response';
+import { ConfirmBillingSchema } from './schema';
 
 export const registerSubscriptionRoutes = (app: Hono<AppEnv>) => {
   // Clerk 인증 미들웨어 적용
@@ -57,29 +55,50 @@ export const registerSubscriptionRoutes = (app: Hono<AppEnv>) => {
    * POST /api/subscription/confirm
    * 빌링키 발급 + 첫 결제 + Pro 활성화 (계획 문서용)
    */
-  app.post(
-    '/api/subscription/confirm',
-    zValidator('json', ConfirmBillingSchema),
-    async (c) => {
-      const userId = c.get('userId')!;
-      const { authKey, customerKey } = c.req.valid('json');
-      const supabase = c.get('supabase');
-      const logger = c.get('logger');
+  app.post('/api/subscription/confirm', async (c) => {
+    const userId = c.get('userId')!;
+    const supabase = c.get('supabase');
+    const logger = c.get('logger');
 
-      try {
-        const result = await confirmBillingService(
-          supabase,
-          logger,
-          userId,
-          authKey,
-          customerKey
+    try {
+      const body = await c.req.json();
+      const parseResult = ConfirmBillingSchema.safeParse(body);
+
+      if (!parseResult.success) {
+        return c.json(
+          {
+            error: {
+              code: 'INVALID_REQUEST',
+              message: '요청 데이터가 유효하지 않습니다.',
+              details: parseResult.error.issues,
+            },
+          },
+          400
         );
-
-        return c.json(success(result), 200);
-      } catch (error: any) {
-        logger.error('빌링키 발급 실패:', error);
-        return c.json(failure(error.code || 'BILLING_FAILED', error.message), 500);
       }
+
+      const { authKey, customerKey } = parseResult.data;
+
+      const result = await confirmBillingService(
+        supabase,
+        logger,
+        userId,
+        authKey,
+        customerKey
+      );
+
+      return c.json(result, 200);
+    } catch (error: any) {
+      logger.error('빌링키 발급 실패:', error);
+      return c.json(
+        {
+          error: {
+            code: error.code || 'BILLING_FAILED',
+            message: error.message || '빌링키 발급에 실패했습니다.',
+          },
+        },
+        500
+      );
     }
-  );
+  });
 };

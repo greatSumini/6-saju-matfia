@@ -23,7 +23,7 @@ export async function getSubscriptionStatus(supabase: SupabaseClient, clerkId: s
     .single();
 
   if (userError || !user) {
-    return failure(ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.', 404);
+    return failure(404, ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.');
   }
 
   // 2. 구독 정보 조회 (Pro인 경우)
@@ -69,7 +69,7 @@ export async function cancelSubscription(supabase: SupabaseClient, clerkId: stri
     .single();
 
   if (userError || !user) {
-    return failure(ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.', 404);
+    return failure(404, ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.');
   }
 
   // 2. 활성 구독 조회
@@ -81,7 +81,7 @@ export async function cancelSubscription(supabase: SupabaseClient, clerkId: stri
     .single();
 
   if (subError || !subscription) {
-    return failure(ErrorCodes.NO_ACTIVE_SUBSCRIPTION, '활성 구독이 없습니다.', 404);
+    return failure(404, ErrorCodes.NO_ACTIVE_SUBSCRIPTION, '활성 구독이 없습니다.');
   }
 
   // 3. 구독 상태를 'cancelled'로 변경
@@ -91,7 +91,7 @@ export async function cancelSubscription(supabase: SupabaseClient, clerkId: stri
     .eq('id', subscription.id);
 
   if (updateError) {
-    return failure(ErrorCodes.UPDATE_FAILED, '구독 취소에 실패했습니다.', 500);
+    return failure(500, ErrorCodes.UPDATE_FAILED, '구독 취소에 실패했습니다.');
   }
 
   const nextBillingDate = new Date(subscription.next_billing_date).toLocaleDateString('ko-KR');
@@ -117,7 +117,7 @@ export async function resumeSubscription(supabase: SupabaseClient, clerkId: stri
     .single();
 
   if (userError || !user) {
-    return failure(ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.', 404);
+    return failure(404, ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.');
   }
 
   // 2. 취소 예정 구독 조회
@@ -129,16 +129,16 @@ export async function resumeSubscription(supabase: SupabaseClient, clerkId: stri
     .single();
 
   if (subError || !subscription) {
-    return failure(ErrorCodes.NO_CANCELLED_SUBSCRIPTION, '취소 예정 구독이 없습니다.', 404);
+    return failure(404, ErrorCodes.NO_CANCELLED_SUBSCRIPTION, '취소 예정 구독이 없습니다.');
   }
 
   // 3. 다음 결제일 검증
   const nextBillingDate = new Date(subscription.next_billing_date);
   if (nextBillingDate < new Date()) {
     return failure(
+      400,
       ErrorCodes.SUBSCRIPTION_EXPIRED,
-      '구독 기간이 만료되었습니다. 카드를 다시 등록해주세요.',
-      400
+      '구독 기간이 만료되었습니다. 카드를 다시 등록해주세요.'
     );
   }
 
@@ -149,7 +149,7 @@ export async function resumeSubscription(supabase: SupabaseClient, clerkId: stri
     .eq('id', subscription.id);
 
   if (updateError) {
-    return failure(ErrorCodes.UPDATE_FAILED, '구독 재개에 실패했습니다.', 500);
+    return failure(500, ErrorCodes.UPDATE_FAILED, '구독 재개에 실패했습니다.');
   }
 
   const response: ResumeSubscriptionResponse = {
@@ -178,7 +178,7 @@ export async function confirmSubscription(
     .single();
 
   if (userError || !user) {
-    return failure(ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.', 404);
+    return failure(404, ErrorCodes.USER_NOT_FOUND, '사용자를 찾을 수 없습니다.');
   }
 
   // 2. 이미 구독 중인지 확인
@@ -190,7 +190,7 @@ export async function confirmSubscription(
       .single();
 
     if (existingSub && existingSub.status === 'active') {
-      return failure(ErrorCodes.ALREADY_SUBSCRIBED, '이미 Pro 구독 중입니다.', 400);
+      return failure(400, ErrorCodes.ALREADY_SUBSCRIBED, '이미 Pro 구독 중입니다.');
     }
   }
 
@@ -212,9 +212,9 @@ export async function confirmSubscription(
   if (!billingKeyResponse.ok) {
     const error = await billingKeyResponse.json();
     return failure(
+      500,
       ErrorCodes.BILLING_KEY_ISSUE_FAILED,
-      error.message || '빌링키 발급에 실패했습니다.',
-      500
+      error.message || '빌링키 발급에 실패했습니다.'
     );
   }
 
@@ -251,7 +251,7 @@ export async function confirmSubscription(
       },
     });
 
-    return failure(ErrorCodes.PAYMENT_FAILED, error.message || '첫 결제에 실패했습니다.', 400);
+    return failure(400, ErrorCodes.PAYMENT_FAILED, error.message || '첫 결제에 실패했습니다.');
   }
 
   // 5. DB 업데이트 (트랜잭션)
@@ -308,7 +308,7 @@ export async function confirmSubscription(
       },
     });
 
-    return failure(ErrorCodes.UPDATE_FAILED, 'DB 업데이트에 실패했습니다.', 500);
+    return failure(500, ErrorCodes.UPDATE_FAILED, 'DB 업데이트에 실패했습니다.');
   }
 }
 
