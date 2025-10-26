@@ -333,18 +333,42 @@ export async function confirmBillingService(
     throw { code: ErrorCodes.USER_NOT_FOUND, message: '사용자를 찾을 수 없습니다.' };
   }
 
+  // 2. 기존 구독 확인 (멱등성 보장)
+  const { data: existingSubscription } = await supabase
+    .from('subscriptions')
+    .select('billing_key, status, card_number, card_company')
+    .eq('user_id', user.id)
+    .single();
+
+  if (existingSubscription) {
+    if (existingSubscription.status === 'active') {
+      logger.info(`이미 활성화된 구독 존재: userId=${userId}`);
+      return {
+        success: true,
+        billingKey: existingSubscription.billing_key,
+        cardNumber: existingSubscription.card_number,
+        cardCompany: existingSubscription.card_company,
+        message: '이미 Pro 구독이 활성화되어 있습니다.',
+      };
+    } else if (existingSubscription.status === 'pending') {
+      logger.warn(`중복 요청 감지 - pending 상태 구독 존재: userId=${userId}`);
+      throw { code: ErrorCodes.ALREADY_PROCESSING, message: '이미 결제 처리 중입니다. 잠시 후 다시 시도해주세요.' };
+    }
+  }
+
   if (user.tier === 'pro') {
+    logger.info(`이미 Pro 등급: userId=${userId}`);
     throw { code: ErrorCodes.ALREADY_PRO, message: '이미 Pro 구독 중입니다.' };
   }
 
-  // 2. 빌링키 발급
+  // 3. 빌링키 발급
   logger.info(`빌링키 발급 시작: userId=${userId}, customerKey=${customerKey}`);
 
   const billingData = await issueBillingKey(authKey, customerKey);
 
   const { billingKey, cardCompany, cardNumber } = billingData;
 
-  // 3. Supabase에 구독 레코드 INSERT
+  // 4. Supabase에 구독 레코드 INSERT
   const nextBillingDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
   const { error: subscriptionError } = await supabase
@@ -361,6 +385,10 @@ export async function confirmBillingService(
 
   if (subscriptionError) {
     logger.error('구독 레코드 저장 실패:', subscriptionError);
+    // 23505는 unique constraint 위반 (동시 요청 시 발생 가능)
+    if (subscriptionError.code === '23505') {
+      throw { code: ErrorCodes.ALREADY_PROCESSING, message: '이미 결제 처리 중입니다. 잠시 후 다시 시도해주세요.' };
+    }
     throw { code: ErrorCodes.DB_ERROR, message: '구독 정보 저장에 실패했습니다.' };
   }
 

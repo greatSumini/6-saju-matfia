@@ -24,6 +24,7 @@ export const ErrorCodes = {
   SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
   UPDATE_FAILED: 'UPDATE_FAILED',
   ALREADY_SUBSCRIBED: 'ALREADY_SUBSCRIBED',
+  ALREADY_PROCESSING: 'ALREADY_PROCESSING',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useApiClient } from '@/lib/remote/api-client';
 import {
@@ -19,9 +19,16 @@ function SuccessPageContent() {
   const apiClient = useApiClient();
   const [status, setStatus] = useState<'processing' | 'success' | 'error'>('processing');
   const [errorMessage, setErrorMessage] = useState('');
+  const isProcessingRef = useRef(false);
 
   useEffect(() => {
     async function confirmBilling() {
+      // 중복 호출 방지
+      if (isProcessingRef.current) {
+        console.log('이미 처리 중입니다. 중복 호출 무시.');
+        return;
+      }
+
       const authKey = searchParams.get('authKey');
       const customerKey = searchParams.get('customerKey') || sessionStorage.getItem('customerKey');
 
@@ -34,6 +41,8 @@ function SuccessPageContent() {
         }, 2000);
         return;
       }
+
+      isProcessingRef.current = true;
 
       try {
         const response = await apiClient.post('/api/subscription/confirm', {
@@ -52,16 +61,19 @@ function SuccessPageContent() {
       } catch (error: any) {
         console.error('빌링키 발급 실패:', error);
         setStatus('error');
-        const message = error.response?.data?.message || '카드 등록에 실패했습니다.';
+        const message = error.response?.data?.error?.message || error.response?.data?.message || '카드 등록에 실패했습니다.';
         setErrorMessage(message);
         setTimeout(() => {
           router.push(`/subscription/fail?message=${encodeURIComponent(message)}`);
         }, 2000);
+      } finally {
+        isProcessingRef.current = false;
       }
     }
 
     confirmBilling();
-  }, [searchParams, router, apiClient]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="container max-w-2xl mx-auto py-8">
