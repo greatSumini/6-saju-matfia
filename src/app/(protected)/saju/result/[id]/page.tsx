@@ -1,38 +1,34 @@
-import { notFound } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
+'use client';
+
+import { use } from 'react';
+import { notFound, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { createServerClient } from '@/backend/supabase/server';
-import { SajuService } from '@/features/saju/backend/service';
-import { AppLogger } from '@/backend/hono/context';
 import { AnalysisInfoCard } from '@/features/saju/components/analysis-info-card';
 import { AnalysisResultSection } from '@/features/saju/components/analysis-result-section';
+import { useAnalysisDetail } from '@/features/saju/hooks/use-analysis-detail';
+import { Loader2 } from 'lucide-react';
 
-export default async function AnalysisDetailPage({
+export default function AnalysisDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  const authResult = await auth();
-  const userId = authResult.userId;
+  const { id } = use(params);
+  const { data: analysis, isLoading, error } = useAnalysisDetail(id);
 
-  if (!userId) {
-    notFound();
+  if (isLoading) {
+    return (
+      <div className="container mx-auto max-w-4xl py-8 flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">분석 결과를 불러오는 중...</p>
+        </div>
+      </div>
+    );
   }
 
-  const supabase = await createServerClient();
-  const logger: AppLogger = {
-    info: (message: string, meta?: any) => console.log(message, meta),
-    error: (message: string, meta?: any) => console.error(message, meta),
-    warn: (message: string, meta?: any) => console.warn(message, meta),
-    debug: (message: string, meta?: any) => console.debug(message, meta),
-  };
-
-  const sajuService = new SajuService(supabase, logger);
-  const analysis = await sajuService.getAnalysisById(id, userId);
-
-  if (!analysis) {
+  if (error || !analysis) {
     notFound();
   }
 

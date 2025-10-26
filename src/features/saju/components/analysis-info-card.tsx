@@ -4,17 +4,10 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { AnalysisDetailResponse } from '../lib/dto';
 
 type AnalysisInfoCardProps = {
-  analysis: {
-    name: string;
-    birthDate: string;
-    birthTime: string | null;
-    isTimeUnknown: boolean;
-    gender: 'male' | 'female';
-    createdAt: string;
-    model: 'gemini-2.5-flash' | 'gemini-2.5-pro';
-  };
+  analysis: AnalysisDetailResponse;
 };
 
 export function AnalysisInfoCard({ analysis }: AnalysisInfoCardProps) {

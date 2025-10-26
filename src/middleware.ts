@@ -16,6 +16,7 @@ export default clerkMiddleware(async (auth, request) => {
 });
 
 export const config = {
+  runtime: 'nodejs',
   matcher: [
     // Next.js 내부 파일 및 정적 파일 제외
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',

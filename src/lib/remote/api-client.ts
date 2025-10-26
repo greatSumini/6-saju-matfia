@@ -1,5 +1,4 @@
 import axios, { isAxiosError } from "axios";
-import { auth } from "@clerk/nextjs/server";
 
 const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL ?? "",
@@ -8,21 +7,8 @@ const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use(
-  async (config) => {
-    const { getToken } = await auth();
-    const token = await getToken();
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+// Note: Authorization 헤더는 각 요청에서 명시적으로 설정하거나
+// useApiClient 훅을 통해 설정해야 합니다.
 
 type ErrorPayload = {
   error?: {

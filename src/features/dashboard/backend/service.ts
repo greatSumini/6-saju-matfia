@@ -21,7 +21,7 @@ export async function getAnalysesByClerkId(
     }
 
     const userId = user.id;
-    const model = user.tier === 'pro' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+    const model: 'gemini-2.5-flash' | 'gemini-2.5-pro' = user.tier === 'pro' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
 
     const countQuery = supabase
       .from('analyses')
