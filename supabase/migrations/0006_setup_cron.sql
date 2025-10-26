@@ -2,27 +2,32 @@
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
--- Store Cron secret in Vault
--- Note: Replace 'CHANGE-THIS-TO-SECURE-RANDOM-STRING' with actual secret from .env
-INSERT INTO vault.secrets (name, secret, description)
-VALUES (
-  'cron_secret',
-  'CHANGE-THIS-TO-SECURE-RANDOM-STRING',
-  'Secret for authenticating cron jobs'
-) ON CONFLICT (name) DO NOTHING;
-
 -- Cron function
+-- Note: CRON_SECRET을 Supabase Dashboard > Project Settings > Database > Secrets에서 설정하세요
 CREATE OR REPLACE FUNCTION process_subscription_payments()
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
+DECLARE
+  cron_secret text;
 BEGIN
+  -- Get secret from environment variable
+  cron_secret := current_setting('app.settings.cron_secret', true);
+
+  -- If secret is not set, use vault as fallback (requires proper vault permissions)
+  IF cron_secret IS NULL THEN
+    SELECT decrypted_secret INTO cron_secret
+    FROM vault.decrypted_secrets
+    WHERE name = 'cron_secret'
+    LIMIT 1;
+  END IF;
+
   PERFORM net.http_post(
-    url := 'https://your-domain.com/api/subscription/process',
+    url := 'https://saju-matfia.vercel.app/api/subscription/process',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'X-Cron-Secret', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret')
+      'X-Cron-Secret', COALESCE(cron_secret, '')
     ),
     body := jsonb_build_object('date', CURRENT_DATE::text)
   );
